@@ -1,0 +1,53 @@
+# 词典约束解码词表：每行一个词，不区分大小写，# 开头为注释。
+# 存在本文件且包含有效词条时，识别结果只会由这些词组合而成；
+# 删除/重命名本文件即可恢复自由解码。
+#
+# 这里先放测试图中出现的编码，按需追加，例如：
+# OPI
+# BZO
+# COC
+# KRA
+# PCP
+OPI
+BZO
+COC
+KRA
+PCP
+EDDP
+K2
+MDPV
+TCA
+ACL
+OXY
+TRA
+PGB
+HER
+MAMP
+BAR
+KET
+COT
+COD
+AMP
+BUP
+THC
+FTL
+PCP
+PPX
+MTD
+BZD
+MDMA
+MQL
+MPD
+
+
+
+
+
+
+
+
+
+
+
+
+

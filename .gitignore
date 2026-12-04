@@ -1,0 +1,23 @@
+# 构建产物
+/build/
+/bin/
+CMakeLists.txt.user
+*.user
+
+# Python 转换环境与缓存
+/.venv_p2o/
+__pycache__/
+*.pyc
+
+# 转换中间产物（运行所需模型在 models/ 下）
+/onnx/
+
+# 原始 Paddle 模型（可用 tools/convert_paddle_to_onnx.py 重新生成）
+/PP-OCRv4_mobile_det_infer/
+/en_PP-OCRv4_mobile_rec_infer/
+
+# OCR 输出
+/ocr_output/
+/lex_out/
+/diag_out*/
+/output*/

@@ -3,6 +3,11 @@
 Qt 5.15 + C++ + OpenCV DNN 的批量图片文字检测/识别示例。读取一个文件夹里的图片，
 用 PP-OCRv4 检测文字行、识别英文字符，并把文本框和识别结果画在图上输出。
 
+## 文档
+
+- [Qt/C++ 代码阅读指南](docs/QT_CPP_CODE_GUIDE.md)：从程序入口到识别完成的执行流程，适合 Qt 初学者。
+- [PP-OCRv4/v5 模型转 ONNX 完整手册](docs/OCR_TO_ONNX_GUIDE.md)：环境准备、下载模型、转换命令、字典生成与验证。
+
 ## 环境
 
 - Qt 5.15.2 `mingw81_64`（编译器使用 Qt 自带的 MinGW 8.1：`D:\soft\Qt\Qt5.12\Tools\mingw810_64`）

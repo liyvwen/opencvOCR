@@ -15,6 +15,8 @@ __pycache__/
 # 原始 Paddle 模型（可用 tools/convert_paddle_to_onnx.py 重新生成）
 /PP-OCRv4_mobile_det_infer/
 /en_PP-OCRv4_mobile_rec_infer/
+/PP-OCRv5_mobile_det_infer/
+/PP-OCRv5_mobile_rec_infer/
 
 # OCR 输出
 /ocr_output/

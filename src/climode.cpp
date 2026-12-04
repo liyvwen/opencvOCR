@@ -59,15 +59,18 @@ int RunCli(const QStringList& argumentsRef)
     if (outputDirPath.isEmpty()) {
         outputDirPath = QDir(inputDirPath).absoluteFilePath("ocr_output");
     }
+    QString defaultDetPath;
+    QString defaultRecPath;
+    QString defaultDictPath;
+    modelpaths::ResolveDefaultModels(defaultDetPath, defaultRecPath, defaultDictPath);
     if (detPath.isEmpty()) {
-        detPath = modelpaths::Resolve(QStringLiteral("PP-OCRv4_mobile_det.onnx"));
+        detPath = defaultDetPath;
     }
     if (recPath.isEmpty()) {
-        recPath = modelpaths::Resolve(
-            QStringLiteral("en_PP-OCRv4_mobile_rec_static320.onnx"));
+        recPath = defaultRecPath;
     }
     if (dictPath.isEmpty()) {
-        dictPath = modelpaths::Resolve(QStringLiteral("en_dict.txt"));
+        dictPath = defaultDictPath;
     }
 
     const QDir inputDir(inputDirPath);
@@ -95,6 +98,8 @@ int RunCli(const QStringList& argumentsRef)
         out << "Lexicon constrained decoding: " << engine.LexiconSize()
             << " words\n";
     }
+    out << "Det: " << detPath << "\nRec: " << recPath << "\nDict: " << dictPath
+        << "\n";
 
     const QFileInfoList files = inputDir.entryInfoList(
         QString(IMAGE_FILTERS).split(QLatin1Char(' ')), QDir::Files, QDir::Name);

@@ -20,4 +20,13 @@ QString Resolve(const QString& fileNameRef);
  */
 QString ModelsDir();
 
+/**
+ * @brief 填充默认模型三元组：优先 PP-OCRv5，文件不全时退回 PP-OCRv4。
+ * @param detPathRef 输出检测模型路径。
+ * @param recPathRef 输出识别模型路径。
+ * @param dictPathRef 输出字符表路径。
+ */
+void ResolveDefaultModels(QString& detPathRef, QString& recPathRef,
+                          QString& dictPathRef);
+
 }  // namespace modelpaths

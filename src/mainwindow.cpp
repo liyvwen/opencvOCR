@@ -423,8 +423,5 @@ void MainWindow::SetRunningState(bool isRunning)
 void MainWindow::ResolveModelPaths(QString& detPathRef, QString& recPathRef,
                                    QString& dictPathRef)
 {
-    detPathRef = modelpaths::Resolve(QStringLiteral("PP-OCRv4_mobile_det.onnx"));
-    recPathRef =
-        modelpaths::Resolve(QStringLiteral("en_PP-OCRv4_mobile_rec_static320.onnx"));
-    dictPathRef = modelpaths::Resolve(QStringLiteral("en_dict.txt"));
+    modelpaths::ResolveDefaultModels(detPathRef, recPathRef, dictPathRef);
 }

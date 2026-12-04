@@ -33,9 +33,53 @@ constexpr float REC_MIN_SCORE = 0.5f;
 constexpr float REC_NORMALIZE_SCALE = 1.0f / 127.5f;
 constexpr float REC_NORMALIZE_OFFSET = -1.0f;
 
+// 输出框过滤：高度必须大于 20px，宽度必须大于高度的 2 倍（原图像素）
+constexpr float MIN_BOX_HEIGHT = 20.0f;
+constexpr float MIN_BOX_ASPECT_RATIO = 2.0f;
+
 // 词典约束 CTC 束搜索
 constexpr int LEXICON_BEAM_SIZE = 16;
 constexpr double BEAM_CHAR_THRESHOLD = 1e-6;
+
+// 只输出英文字母、数字和空格；中文、emoji、标点等类别按 blank 处理
+constexpr bool ASCII_ALNUM_ONLY = true;
+
+/**
+ * @brief 判断字符是否允许输出（ASCII 字母、数字、空格）。
+ */
+bool IsAllowedCharacter(const std::string& characterRef)
+{
+    if (!ASCII_ALNUM_ONLY) {
+        return true;
+    }
+    if (characterRef.size() != 1) {  // 中文/emoji 为多字节 UTF-8
+        return false;
+    }
+    const unsigned char code = static_cast<unsigned char>(characterRef[0]);
+    return (code >= '0' && code <= '9') || (code >= 'A' && code <= 'Z') ||
+           (code >= 'a' && code <= 'z') || code == ' ';
+}
+
+/**
+ * @brief 在 blank 与允许字符中取概率最大的类别。
+ */
+int BestAllowedIndex(const float* rowPtr, int classCount,
+                     const std::vector<std::string>& charactersRef)
+{
+    int bestIndex = 0;  // blank
+    float bestScore = rowPtr[0];
+    for (int index = 1; index < classCount; ++index) {
+        if (index >= int(charactersRef.size()) ||
+            !IsAllowedCharacter(charactersRef[size_t(index)])) {
+            continue;
+        }
+        if (rowPtr[index] > bestScore) {
+            bestScore = rowPtr[index];
+            bestIndex = index;
+        }
+    }
+    return bestIndex;
+}
 
 const float DET_MEANS[3] = {0.485f, 0.456f, 0.406f};
 const float DET_STDS[3] = {0.229f, 0.224f, 0.225f};
@@ -155,6 +199,47 @@ void SortBoxes(std::vector<std::vector<cv::Point2f>>& boxesRef)
                   }
                   return lhsX < rhsX;
               });
+}
+
+/**
+ * @brief 输出框过滤：高度 > MIN_BOX_HEIGHT 且宽度 > MIN_BOX_ASPECT_RATIO 倍高度
+ *        （按原图坐标判断）。
+ */
+bool IsBoxAccepted(const std::vector<cv::Point2f>& pointsRef, double scaleX,
+                   double scaleY)
+{
+    if (pointsRef.empty() || scaleX <= 0.0 || scaleY <= 0.0) {
+        return false;
+    }
+    float minX = pointsRef[0].x / float(scaleX);
+    float maxX = minX;
+    float minY = pointsRef[0].y / float(scaleY);
+    float maxY = minY;
+    for (const cv::Point2f& pointRef : pointsRef) {
+        const float x = pointRef.x / float(scaleX);
+        const float y = pointRef.y / float(scaleY);
+        minX = std::min(minX, x);
+        maxX = std::max(maxX, x);
+        minY = std::min(minY, y);
+        maxY = std::max(maxY, y);
+    }
+    const float width = maxX - minX;
+    const float height = maxY - minY;
+    return height > MIN_BOX_HEIGHT && width > MIN_BOX_ASPECT_RATIO * height;
+}
+
+/**
+ * @brief 识别结果是否只含一个可见字符（空格不计），用于过滤误检碎片。
+ */
+bool IsSingleCharacterText(const std::string& textRef)
+{
+    std::size_t visibleCount = 0;
+    for (const char character : textRef) {
+        if (character != ' ') {
+            ++visibleCount;
+        }
+    }
+    return visibleCount <= 1;
 }
 
 /**
@@ -468,6 +553,11 @@ OcrResult OcrEngine::Run(const cv::Mat& imageRef)
     const std::vector<OcrTarget> targets = BuildTargets(boxes);
 
     for (const OcrTarget& targetRef : targets) {
+        // 输出框过滤：只保留高度 > MIN_BOX_HEIGHT 且宽度 > MIN_BOX_ASPECT_RATIO
+        // 倍高度的横向文本框
+        if (!IsBoxAccepted(targetRef.points, scaleX, scaleY)) {
+            continue;
+        }
         cv::Mat crop;
         if (targetRef.isRect) {
             const cv::Rect safe = cv::Rect(int(std::round(targetRef.rect.x)),
@@ -488,7 +578,8 @@ OcrResult OcrEngine::Run(const cv::Mat& imageRef)
 
         float confidence = 0.0f;
         const std::string text = RecognizeCrop(crop, confidence);
-        if (text.empty() || confidence < REC_MIN_SCORE) {
+        if (text.empty() || confidence < REC_MIN_SCORE ||
+            IsSingleCharacterText(text)) {
             continue;
         }
 
@@ -639,8 +730,7 @@ std::string OcrEngine::RecognizeCrop(const cv::Mat& cropRef, float& confidenceRe
     double scoreSum = 0.0;
     for (int step = 0; step < stepCount; ++step) {
         const float* rowPtr = probs.ptr<float>(step);
-        const int bestIndex =
-            int(std::max_element(rowPtr, rowPtr + classCount) - rowPtr);
+        const int bestIndex = BestAllowedIndex(rowPtr, classCount, m_characters);
         scoreSum += rowPtr[bestIndex];
     }
     confidenceRef = stepCount > 0 ? float(scoreSum / stepCount) : 0.0f;
@@ -663,8 +753,7 @@ std::string OcrEngine::DecodeGreedy(const cv::Mat& probsRef, int stepCount,
     int previousIndex = 0;
     for (int step = 0; step < stepCount; ++step) {
         const float* rowPtr = probsRef.ptr<float>(step);
-        const int bestIndex =
-            int(std::max_element(rowPtr, rowPtr + classCount) - rowPtr);
+        const int bestIndex = BestAllowedIndex(rowPtr, classCount, m_characters);
         if (bestIndex != 0 && bestIndex != previousIndex &&
             bestIndex < int(m_characters.size())) {
             text += m_characters[size_t(bestIndex)];
@@ -693,6 +782,10 @@ std::string OcrEngine::DecodeConstrained(const cv::Mat& probsRef, int stepCount,
             nextBeams[beamRef.prefix].first += total * rowPtr[0];
             const int lastIndex = beamRef.prefix.empty() ? -1 : beamRef.prefix.back();
             for (int classIndex = 1; classIndex < classCount; ++classIndex) {
+                if (classIndex >= int(m_characters.size()) ||
+                    !IsAllowedCharacter(m_characters[size_t(classIndex)])) {
+                    continue;
+                }
                 const double probability = rowPtr[classIndex];
                 if (probability < BEAM_CHAR_THRESHOLD) {
                     continue;

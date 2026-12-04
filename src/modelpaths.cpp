@@ -48,3 +48,22 @@ QString modelpaths::ModelsDir()
     }
     return {};
 }
+
+void modelpaths::ResolveDefaultModels(QString& detPathRef, QString& recPathRef,
+                                      QString& dictPathRef)
+{
+    const QString v5Det = Resolve(QStringLiteral("PP-OCRv5_mobile_det.onnx"));
+    const QString v5Rec =
+        Resolve(QStringLiteral("PP-OCRv5_mobile_rec_static320.onnx"));
+    const QString v5Dict = Resolve(QStringLiteral("ppocrv5_dict.txt"));
+    if (!v5Det.isEmpty() && !v5Rec.isEmpty() && !v5Dict.isEmpty()) {
+        detPathRef = v5Det;
+        recPathRef = v5Rec;
+        dictPathRef = v5Dict;
+        return;
+    }
+    detPathRef = Resolve(QStringLiteral("PP-OCRv4_mobile_det.onnx"));
+    recPathRef =
+        Resolve(QStringLiteral("en_PP-OCRv4_mobile_rec_static320.onnx"));
+    dictPathRef = Resolve(QStringLiteral("en_dict.txt"));
+}
